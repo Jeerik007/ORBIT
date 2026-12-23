@@ -1,0 +1,5 @@
+const fs=require('fs'),cp=require('child_process')
+fs.rmSync('release/ORBIT.html',{force:true})
+for(const f of ['build.cjs','verify.cjs']) cp.execFileSync(process.execPath,[f],{stdio:'inherit'})
+fs.mkdirSync('release',{recursive:true})
+for(const f of ['ORBIT.html','checks.txt'])fs.copyFileSync(f,'release/'+f)

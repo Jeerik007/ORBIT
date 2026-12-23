@@ -1,0 +1,137 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ORBIT • Орбитальная лаборатория</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050914;color:#eff6ff;font:14px 'Segoe UI',sans-serif;--a:#65f3cd}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header,footer{padding:0 3vw;height:74px;border-bottom:1px solid #203249;background:#090f1e}strong{font:bold 23px Arial;letter-spacing:5px}em{color:var(--a);font-style:normal}small,h4{font:12px Consolas,monospace;color:#93aac6;letter-spacing:1px}main{display:grid;grid-template-columns:1fr 315px;height:calc(100vh - 146px);min-height:570px}section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 42% 55%,#102647,transparent 68%)}canvas{width:100%;height:100%;touch-action:none;cursor:grab}aside{background:#0b1222;border-left:1px solid #24354e;padding:22px;overflow:auto}h2{font-size:26px;margin:6px 0 16px}h4{margin:0 0 10px}button,select{background:#101d31;color:#c3d6ed;border:1px solid #2b405b;padding:9px 13px;border-radius:7px;cursor:pointer;font:inherit}button:hover,.on{color:var(--a);border-color:#52cfb4;background:#103032}select,input[type=range],#launch{width:100%}input{accent-color:var(--a);margin:10px 0 16px}input[type=checkbox]{margin:5px}#launch{background:var(--a);color:#082324;font-weight:bold}hr{border:none;border-top:1px solid #22314a;margin:18px 0}article{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:15px}b{display:block;font:21px Consolas;margin-top:4px}#tools,#tips{position:absolute;left:3vw;top:20px}#tips{top:auto;bottom:18px;pointer-events:none}footer{border-top:1px solid #22314a;height:72px}#clock{font:18px Consolas;color:var(--a)}[hidden]{display:none!important}@media(max-width:800px){main{display:block;height:auto}section{height:60vh}header small,footer small,#tips{display:none}footer{position:sticky;bottom:0}button{padding:8px}#clock{font-size:14px}footer{padding:5px;flex-wrap:wrap;height:auto}}
+</style>
+<header><strong><em>◉</em> ORBIT</strong><small>ОРБИТАЛЬНАЯ ЛАБОРАТОРИЯ &nbsp; / &nbsp; ЗЕМЛЯ</small><em id=status>● Модель</em></header>
+<main><section><canvas id=sky></canvas><div id=tools><button id=home>Обзор</button> <button id=cam>С борта</button> <button id=dark>Ночь</button> <button id=minus>−</button> <button id=plus>+</button></div><small id=tips>Вращение мышью · Масштаб колесом · Размер аппаратов условный</small></section>
+<aside><h4>ВЫБРАННЫЙ СПУТНИК</h4><select id=pick></select><h2 id=title></h2><article id=stats></article><hr>
+<div id=config><h4>НОВЫЙ СПУТНИК</h4><div class=row>Высота <em id=hval></em></div><input id=alt type=range min=200 max=40000 value=1200 step=10>
+<div class=row>Наклонение <em id=ival></em></div><input id=inc type=range min=0 max=180 value=65>
+<button id=launch>＋ Запустить спутник</button><hr></div>
+<label><input type=checkbox id=paths checked> Траектории</label><br><label id=cl><input type=checkbox id=cover checked> Зона видимости</label></aside></main>
+<footer><span id=clock></span><div class=row id=time><button id=reset>↺</button><button id=pause>Ⅱ</button><button>1×</button><button class=on>30×</button><button>300×</button><button>1000×</button></div><small>П. ДУБРОВСКИЙ &nbsp; / &nbsp; 2026</small></footer>
+<script>const V=3
+const {PI,sin,cos,sqrt,atan2,asin,min,max,abs}=Math,D=PI/180,U=2*PI
+let seed=72,rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+function surface(){
+ let m=document.createElement('canvas'),p=m.getContext('2d');m.width=1440;m.height=720
+ p.scale(4,-4);p.translate(180,-90);p.fillStyle='white'
+ for(let poly of [
+ '-17 15 -10 28 -5 36 10 37 12 33 22 32 32 31 43 12 51 12 49 5 41 -2 39 -15 34 -24 27 -34 18 -35 11 -18 13 -5 9 4 1 5 -8 4 -16 11',
+ '-10 36 -9 44 -1 44 -5 49 9 54 12 57 5 59 17 70 30 71 42 66 66 69 98 77 120 72 135 71 145 73 180 66 161 59 157 51 150 61 138 54 130 40 122 39 120 24 108 20 106 9 100 15 104 1 98 7 92 22 81 15 77 7 72 20 60 25 54 27 57 22 44 12 35 32 26 36 28 41 36 44 40 41 40 46 30 46 24 41 23 36 18 42 13 45 18 39 16 37 8 44 3 42 0 38',
+ '-8 50 0 51 2 54 -4 59 -6 56','-11 51 -6 55 -6 51','-24 64 -19 67 -13 65 -15 63','44 -25 44 -19 50 -12 49 -20','112 -22 115 -34 129 -31 139 -35 150 -38 154 -27 144 -11 141 -18 132 -12 122 -16','96 5 106 -6 115 -8 106 -8','109 -3 110 4 118 7 119 -4','131 -2 146 -5 150 -10 136 -6','130 32 140 39 145 45 141 35',
+ '-81 9 -70 12 -60 8 -51 1 -35 -6 -40 -20 -49 -29 -58 -37 -66 -55 -73 -51 -74 -20 -81 -5','-168 65 -155 71 -128 70 -105 73 -83 68 -95 60 -84 52 -78 62 -60 53 -55 46 -72 42 -81 30 -81 24 -87 30 -97 28 -95 19 -87 21 -83 12 -76 8 -83 8 -95 16 -106 21 -122 38 -126 51 -148 61 -164 55','-73 78 -58 83 -18 81 -22 70 -45 59 -53 66','-85 23 -75 20 -79 23']){
+ let a=poly.split(' ').map(Number);p.beginPath();for(let j=0;j<a.length;j+=2)p.lineTo(a[j],a[j+1]);p.fill()}
+ let data=p.getImageData(0,0,1440,720).data,buf=new Uint8ClampedArray(1440*720*4),noise=Float32Array.from({length:65536},rnd)
+ function n(x,y){let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,k=i+j*256;return (noise[k&65535]*(1-a)+noise[k+1&65535]*a)*(1-b)+(noise[k+256&65535]*(1-a)+noise[k+257&65535]*a)*b}
+ for(let y=0;y<720;y++)for(let x=0;x<1440;x++){
+ let k=(y*1440+x)*4,f=n(x/32,y/30),b=n(x/9,y/8),v=f*.5+b*.3+n(x/3,y/3)*.2,l=abs(y-360)/4,
+ land=data[((y+v*22-11|0)*1440+(x+n(y/20,x/22)*30-15|0))*4+3]>100,
+ ice=l>72+v*16-(y>360?9:0),sand=land&&l>12+12*v&&l<29+10*v&&x>650&&x<960,
+ cloud=max(0,n(x/66,y/18+f*2+sin(x/48))*.55+v*.45+rnd()*.13-.625)*550,
+ col=ice?[195,226,250]:sand?[167,139,92]:land?[36+80*v,96+66*v,88+40*v]:[5,43+40*v,102+65*v]
+ for(let j=0;j<3;j++)buf[k+j]=col[j]*(.72+b*.35)+cloud
+ buf[k+3]=land&&!ice&&l<61&&f>.59&&rnd()<.09?255:0}
+ return buf}
+const tex=surface(),disk=document.createElement('canvas'),ctx=disk.getContext('2d'),N=540
+disk.width=disk.height=N
+let img=ctx.createImageData(N,N),pixels=img.data
+function globe(yaw,pitch,spin,night,cap){
+ let c=cos(pitch),s=sin(pitch)
+ for(let j=0,k=0;j<N;j++)for(let i=0;i<N;i++,k+=4){
+ let x=(i+.5)*2/N-1,y=1-(j+.5)*2/N,q=1-x*x-y*y;if(q<0)continue
+ let z=sqrt(q),Y=y*c+z*s,Z=z*c-y*s,L=atan2(x,Z)+yaw-spin,
+ a=(((90-asin(Y)/D)*4|0)*1440+((L/D*4+720)%1440+1440)%1440|0)*4,
+ light=night?.08:max(.065,min(1.13,.38-.86*x+.45*y+.33*z)),rim=(1-z)**3,
+ city=tex[a+3]*max(0,1-light*3),hit=cap&&x*cap[0]+y*cap[1]+z*cap[2]>=cap[3]
+ pixels[k]=tex[a]*light+city+rim*70
+ pixels[k+1]=tex[a+1]*light+city*.7+rim*165+(hit?62:0)
+ pixels[k+2]=tex[a+2]*light+city*.32+rim*255+(hit?35:0);pixels[k+3]=255}
+ ctx.putImageData(img,0,0)}
+
+
+const $=id=>document.getElementById(id),g=sky.getContext('2d'),R=6378.137,mu=398600.436,day=86164.09
+let sats=[],t=0,rate=30,paused=false,yaw=.4,pitch=.32,zoom=1,night=false,follow=false,idx=0
+function add(name,h,i,a,node,color){
+ let r=R+h,w=.001
+ w=sqrt(mu/r**3)
+ sats.push({name,h,i,a,node,color,r,w})
+ pick.add(new Option(name+'   ·   '+Math.round(h)+' км',sats.length-1))}
+add('ЛУЧ  /  LEO',550,51.6,.72,.24,'#65f3cd')
+
+config.hidden=V<4;time.hidden=V<5;cl.hidden=cam.hidden=V<6;stats.hidden=V<3
+pick.onchange=()=>{idx=+pick.value;zoom=1;follow=false;yaw=sats[idx].node;pitch=.25}
+function pos(o,a){
+ let z=cos(a),x=sin(a)*cos(o.i*D),y=sin(a)*sin(o.i*D)
+ return [x*cos(o.node)+z*sin(o.node),y,z*cos(o.node)-x*sin(o.node)]}
+function view([x,y,z]){
+ let Z=z*cos(yaw)+x*sin(yaw)
+ return [x*cos(yaw)-z*sin(yaw),y*cos(pitch)-Z*sin(pitch),Z*cos(pitch)+y*sin(pitch)]}
+function scale(k){zoom=min(6,max(.3,k*zoom))}
+plus.onclick=()=>scale(1.2);minus.onclick=()=>scale(1/1.2)
+sky.onwheel=e=>{e.preventDefault();scale(e.deltaY<0?1.1:1/1.1)}
+sky.onpointerdown=e=>sky.setPointerCapture(e.pointerId)
+sky.onpointermove=e=>{if(sky.hasPointerCapture(e.pointerId)){follow=false;yaw-=e.movementX*.006;pitch=max(-1.57,min(1.57,pitch+e.movementY*.006))}}
+home.onclick=()=>{follow=false;zoom=1;yaw=.4;pitch=.32}
+dark.onclick=()=>night=!night
+
+
+const stars=Array.from({length:1450},()=>[rnd(),rnd(),rnd()**4*1.6+.35,rnd()])
+function craft(x,y,o){
+ g.save();g.translate(x,y)
+ let a=o.a+t*o.w, radial=view(pos(o,a)), tangent=view(pos(o,a+PI/2))
+ let [i,j,k]=tangent,[l,m,n]=radial,normal=[j*n-k*m,k*l-i*n,i*m-j*l],faces=[]
+ function vertex(a,b,c){return tangent.map((v,q)=>v*a+normal[q]*b+radial[q]*c)}
+ function box(a,b,c,w,h,d,palette){
+ let pts=Array.from({length:8},(_,q)=>vertex(a+(q&1?w:-w),b+(q&2?h:-h),c+(q&4?d:-d)))
+ ;[[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]].forEach((face,id)=>{
+ let vs=face.map(q=>pts[q]);faces.push([vs.reduce((s,p)=>s+p[2],0),vs,palette[id>>1]])})}
+ for(let sign of [-1,1]){
+ box(0,sign*12,0,1,5,1,['#fff','#bbb','#aaa'])
+ box(0,sign*32,0,10,16,1,['#21549a','#83bfff','#cce6ff'])}
+ box(0,0,0,9,10,10,['#ffd07a','#bc7a31','#f39c31'])
+ box(0,0,11,6,6,2,['#fff','#9dbeda','#cedeee'])
+ for(let [,vs,color] of faces.sort((a,b)=>a[0]-b[0])){
+ g.beginPath();for(let [x,y] of vs)g.lineTo(x,-y);g.closePath();g.fillStyle=color;g.fill();g.strokeStyle='#e2f5ff';g.lineWidth=.65;g.stroke()
+ if(color=='#21549a')for(let q=1;q<6;q++){
+ let r=q/6;g.beginPath();for(let [a,b] of [[0,3],[1,2]])g.lineTo(vs[a][0]*(1-r)+vs[b][0]*r,-vs[a][1]*(1-r)-vs[b][1]*r);g.stroke()}}
+ g.font='bold 12px Arial';g.shadowColor='black';g.shadowBlur=5;g.fillStyle=o.color;g.fillText(o.name,-35,60);g.restore()}
+
+let last=0
+function frame(now){
+ requestAnimationFrame(frame);if(now-last<33)return
+ if(!paused)t+=min(.2,(now-last)/1000)*rate;last=now
+ let W=sky.clientWidth,H=sky.clientHeight;if(sky.width!=W||sky.height!=H){sky.width=W;sky.height=H}
+ let o=sats[idx],pt=pos(o,o.a+t*o.w),lon=atan2(pt[0],pt[2]),lat=asin(pt[1]),spin=U*t/day
+ if(follow){yaw=lon;pitch=lat}
+ let X=W/2,Y=H/2+8,A=min(W,H)*.39*zoom,B=follow?A*R/sqrt(o.r**2-R**2):A*R/o.r
+ let u=view(pt),cap=V>=6&&cover.checked?[...u,R/o.r]:null
+ g.clearRect(0,0,W,H)
+ for(let [x,y,r,a] of stars){g.fillStyle='rgba(190,219,255,'+a+')';g.fillRect(x*W,y*H,r,r)}
+ g.save();g.translate(X,Y)
+ function tracks(front){
+ for(let s of sats){
+ let rad=B*s.r/R
+ if(paths.checked){g.beginPath();let pen=false
+ for(let j=0;j<=360;j++){
+ let [x,y,z]=view(pos(s,j*D))
+ if((z>=0)==front){g[pen?'lineTo':'moveTo'](x*rad,-y*rad);pen=true}else pen=false}
+ g.strokeStyle=s.color+(s==o?'ed':'80');g.lineWidth=s==o?1.6:1;g.stroke()}
+ let [x,y,z]=view(pos(s,s.a+t*s.w))
+ if((z>=0)==front){if(s==o)craft(x*rad,-y*rad,s);else{g.fillStyle=s.color;g.beginPath();g.arc(x*rad,-y*rad,4,0,U);g.fill()}}}}
+ if(!follow)tracks(false)
+ globe(yaw,pitch,spin,night,follow?null:cap)
+ g.shadowColor='#2587ff';g.shadowBlur=32;g.drawImage(disk,-B,-B,B*2,B*2);g.shadowBlur=0
+ if(!follow)tracks(true)
+ else{g.strokeStyle='#adfff2';g.beginPath();g.moveTo(-14,0);g.lineTo(14,0);g.moveTo(0,-14);g.lineTo(0,14);g.stroke()}
+ g.restore()
+ $('title').textContent=o.name;$('title').style.color=o.color
+ let lng=((lon-spin)/D%360+540)%360-180
+ let values=[['Скорость', (o.r*o.w).toFixed(3),'км/с'],['Период',(U/o.w/60).toFixed(1),'мин'],['Широта',(lat/D).toFixed(2)+'°',''],['Долгота',lng.toFixed(2)+'°',''],['Наклонение',o.i+'°',''],['Видимость',((1-R/o.r)*50).toFixed(2)+'%','']]
+ stats.innerHTML=values.slice(0,V<6?4:6).map(([k,v,m])=>'<small>'+k+'<b style="color:white">'+v+' <small>'+m+'</small></b></small>').join('')
+ clock.textContent='T+ '+[t/3600,t/60%60,t%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')
+ $('status').textContent=paused?'Ⅱ Пауза':'● В полёте'
+ cam.classList.toggle('on',follow);home.classList.toggle('on',!follow);dark.classList.toggle('on',night)
+}
+requestAnimationFrame(frame)
+</script></html>

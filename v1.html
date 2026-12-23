@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><style>body{background:#050c1b;margin:0}canvas{width:100%}</style><canvas width=1200 height=700></canvas><script>
+let g=document.querySelector('canvas').getContext('2d')
+function draw(t){
+g.clearRect(0,0,1200,700)
+g.fillStyle='white';g.font='24px Arial';g.fillText('ORBIT   /   01     Первый виток',40,55)
+g.beginPath();g.ellipse(600,350,380,170,-.4,0,7);g.strokeStyle='cyan';g.stroke()
+g.beginPath();g.arc(600,350,215,0,7);g.fillStyle='#205f99';g.fill()
+g.save();g.translate(600,350);g.rotate(-.4);g.fillStyle='white';g.fillRect(380*Math.cos(t/1800)-7,170*Math.sin(t/1800)-7,14,14);g.restore()
+requestAnimationFrame(draw)}
+draw(0)</script>
